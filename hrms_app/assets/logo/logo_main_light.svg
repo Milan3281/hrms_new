@@ -1,0 +1,25 @@
+<svg width="600" height="120" viewBox="0 0 600 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;800&amp;display=swap');
+      .title { font-family: 'Inter', sans-serif; font-weight: 800; font-size: 40px; fill: #0F172A; letter-spacing: -1.5px; }
+      .subtitle { font-family: 'Inter', sans-serif; font-weight: 400; font-size: 40px; fill: #2563EB; letter-spacing: -0.5px; }
+    </style>
+  </defs>
+
+  <!-- Logo Mark -->
+  <g transform="translate(10, 20)">
+    <!-- Left upward wing -->
+    <path d="M 40 0 L 0 80 L 25 80 L 52.5 25 Z" fill="#2563EB" />
+    <!-- Right upward wing -->
+    <path d="M 40 0 L 80 80 L 55 80 L 27.5 25 Z" fill="#0F766E" />
+    <!-- Floating accent element (Anti-gravity / Human core) -->
+    <circle cx="40" cy="55" r="14" fill="#14B8A6" />
+  </g>
+
+  <!-- Text -->
+  <text x="115" y="75">
+    <tspan class="title">Antigravity</tspan>
+    <tspan class="subtitle"> Workforce</tspan>
+  </text>
+</svg>
