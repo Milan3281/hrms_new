@@ -8,6 +8,7 @@ import '../../providers/attendance_provider.dart';
 import '../../models/attendance.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/employee_provider.dart';
+import '../../utils/app_routes.dart';
 
 class AttendanceScreen extends StatefulWidget {
   const AttendanceScreen({super.key});
@@ -29,8 +30,8 @@ class _AttendanceScreenState extends State<AttendanceScreen>
       if (auth.user != null) {
         final now = DateTime.now();
         final prov = Provider.of<AttendanceProvider>(context, listen: false);
-        prov.fetchTodayStatus(auth.user!.userId);
-        prov.fetchHistory(auth.user!.userId, now.month, now.year);
+        prov.fetchTodayStatus(auth.user!.employeeId);
+        prov.fetchHistory(auth.user!.employeeId, now.month, now.year);
       }
     });
   }
@@ -336,17 +337,7 @@ class _TodayTab extends StatelessWidget {
   }
 
   void _handleCheckIn(BuildContext context) async {
-    final auth = Provider.of<AuthProvider>(context, listen: false);
-    if (auth.user == null) return;
-
-    final success = await Provider.of<AttendanceProvider>(context, listen: false)
-        .checkIn(auth.user!.userId, 'HQ Office');
-
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(success ? 'Checked in successfully!' : 'Check-in failed')),
-      );
-    }
+    Navigator.pushNamed(context, AppRoutes.checkIn);
   }
 
   void _handleCheckOut(BuildContext context) async {
@@ -354,7 +345,7 @@ class _TodayTab extends StatelessWidget {
     if (auth.user == null) return;
 
     final success = await Provider.of<AttendanceProvider>(context, listen: false)
-        .checkOut(auth.user!.userId, 'HQ Office');
+        .checkOut(auth.user!.employeeId, 'HQ Office');
 
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -366,7 +357,7 @@ class _TodayTab extends StatelessWidget {
   void _handleBreak(BuildContext context, String type) async {
     final auth = Provider.of<AuthProvider>(context, listen: false);
     if (auth.user == null) return;
-    final success = await Provider.of<AttendanceProvider>(context, listen: false).startBreak(auth.user!.userId, type);
+    final success = await Provider.of<AttendanceProvider>(context, listen: false).startBreak(auth.user!.employeeId, type);
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(success ? 'Break started' : 'Failed to start break')));
     }
@@ -375,7 +366,7 @@ class _TodayTab extends StatelessWidget {
   void _handleEndBreak(BuildContext context) async {
     final auth = Provider.of<AuthProvider>(context, listen: false);
     if (auth.user == null) return;
-    final success = await Provider.of<AttendanceProvider>(context, listen: false).endBreak(auth.user!.userId);
+    final success = await Provider.of<AttendanceProvider>(context, listen: false).endBreak(auth.user!.employeeId);
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(success ? 'Break ended' : 'Failed to end break')));
     }

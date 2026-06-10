@@ -6,6 +6,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/notification_provider.dart';
+import '../../providers/theme_provider.dart';
 import '../../models/notification.dart' as model;
 import '../../utils/app_routes.dart';
 
@@ -18,6 +19,7 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final auth = Provider.of<AuthProvider>(context);
+    final themeProvider = Provider.of<ThemeProvider>(context);
     final user = auth.user;
     final ext = Theme.of(context).extension<AppThemeExtension>()!;
 
@@ -65,7 +67,7 @@ class ProfileScreen extends StatelessWidget {
                   ], ext),
                   const SizedBox(height: 12),
                   _menuSection('Preferences', [
-                    _menuItem(Icons.dark_mode_outlined, 'Dark Mode', () {}, ext, trailing: Switch.adaptive(value: false, onChanged: (_) {}, activeColor: ext.primary)),
+                    _menuItem(Icons.dark_mode_outlined, 'Dark Mode', () {}, ext, trailing: Switch.adaptive(value: themeProvider.isDarkMode, onChanged: (v) => themeProvider.toggleTheme(v), activeColor: ext.primary)),
                     _menuItem(Icons.language_outlined, 'Language', () {}, ext, trailing: Text('English', style: GoogleFonts.outfit(fontSize: 12, color: ext.textTertiary))),
                   ], ext),
                   const SizedBox(height: 24),

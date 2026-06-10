@@ -48,6 +48,12 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
         actions: [
           IconButton(icon: Icon(Icons.person_add_alt_1_outlined, color: ext.primary), onPressed: () => Navigator.pushNamed(context, AppRoutes.addEmployee)),
           IconButton(icon: Icon(Icons.notifications_none_rounded, color: ext.textSecondary), onPressed: () => Navigator.pushNamed(context, AppRoutes.notifications)),
+          IconButton(icon: Icon(Icons.logout_rounded, color: ext.error), onPressed: () async {
+            await auth.logout();
+            if (context.mounted) {
+              Navigator.pushReplacementNamed(context, AppRoutes.login);
+            }
+          }),
           const SizedBox(width: 8),
           Padding(
             padding: const EdgeInsets.only(right: 16),

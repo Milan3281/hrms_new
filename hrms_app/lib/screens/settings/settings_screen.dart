@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
+import '../../providers/theme_provider.dart';
+import 'package:provider/provider.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -10,7 +12,6 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  bool _darkMode = false;
   bool _biometric = true;
   bool _offlineMode = true;
   bool _locationTracking = true;
@@ -20,13 +21,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final ext = Theme.of(context).extension<AppThemeExtension>()!;
+    final themeProvider = Provider.of<ThemeProvider>(context);
     return Scaffold(
       backgroundColor: ext.background,
       appBar: AppBar(title: const Text('Settings')),
       body: SingleChildScrollView(
         child: Column(children: [
           _section('Appearance', [
-            _settingTile('Dark Mode', Icons.dark_mode_outlined, ext, trailing: Switch.adaptive(value: _darkMode, onChanged: (v) => setState(() => _darkMode = v), activeColor: ext.primary)),
+            _settingTile('Dark Mode', Icons.dark_mode_outlined, ext, trailing: Switch.adaptive(value: themeProvider.isDarkMode, onChanged: (v) => themeProvider.toggleTheme(v), activeColor: ext.primary)),
             _settingTile('Language', Icons.language_outlined, ext, trailing: Row(mainAxisSize: MainAxisSize.min, children: [
               Text(_language, style: GoogleFonts.outfit(color: ext.textTertiary, fontSize: 13)),
               Icon(Icons.chevron_right, size: 16, color: ext.textTertiary),

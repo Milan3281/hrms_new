@@ -127,8 +127,9 @@ class _PayslipsTabState extends State<_PayslipsTab> {
       final auth = Provider.of<AuthProvider>(context, listen: false);
       if (auth.user != null) {
         final now = DateTime.now();
-        Provider.of<PayrollProvider>(context, listen: false)
-            .fetchEmployeePayroll(auth.user!.userId, now.month, now.year);
+        final provider = Provider.of<PayrollProvider>(context, listen: false);
+        provider.fetchEmployeePayroll(auth.user!.employeeId, now.month, now.year);
+        provider.fetchPayslipHistory(auth.user!.employeeId, 6);
       }
     });
   }
@@ -225,15 +226,14 @@ class _PayslipsTabState extends State<_PayslipsTab> {
 
               const SectionHeader(title: 'Payslip History'),
               const SizedBox(height: 12),
-              // Dummy history for now
-              ...[
-                _Payslip('April 2026', 85000, 72400, 'Paid', '25 Apr 2026'),
-                _Payslip('March 2026', 85000, 72400, 'Paid', '25 Mar 2026'),
-              ].map((p) => GestureDetector(
-                    onTap: () => Navigator.of(context)
-                        .pushNamed(AppRoutes.payslip, arguments: p),
-                    child: _PayslipCard(payslip: p, ext: ext),
-                  )).toList(),
+              if (provider.payslipHistory.isEmpty)
+                const Center(child: Padding(padding: EdgeInsets.all(20.0), child: Text('No payslip history')))
+              else
+                ...provider.payslipHistory.map((p) => GestureDetector(
+                      onTap: () => Navigator.of(context)
+                          .pushNamed(AppRoutes.payslip, arguments: p),
+                      child: _PayrollRecordCard(record: p, ext: ext),
+                    )).toList(),
               const SizedBox(height: 80),
             ],
           ),
@@ -267,17 +267,10 @@ class _PayslipsTabState extends State<_PayslipsTab> {
   }
 }
 
-class _Payslip {
-  final String month;
-  final int gross, net;
-  final String status, date;
-  _Payslip(this.month, this.gross, this.net, this.status, this.date);
-}
-
-class _PayslipCard extends StatelessWidget {
-  final _Payslip payslip;
+class _PayrollRecordCard extends StatelessWidget {
+  final PayrollRecord record;
   final AppThemeExtension ext;
-  const _PayslipCard({required this.payslip, required this.ext});
+  const _PayrollRecordCard({required this.record, required this.ext});
 
   @override
   Widget build(BuildContext context) {
@@ -305,13 +298,13 @@ class _PayslipCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(payslip.month,
+                Text('${DateFormat('MMM').format(DateTime(record.year, record.month))} ${record.year}',
                     style: GoogleFonts.outfit(
                         fontWeight: FontWeight.w600,
                         fontSize: 14,
                         color: ext.textPrimary)),
                 Text(
-                    'Net: ₹${payslip.net.toString().replaceAllMapped(RegExp(r"(\d{1,3})(?=(\d{3})+(?!\d))"), (m) => "${m[1]},")}',
+                    'Net: ₹${record.netSalary.toString().replaceAllMapped(RegExp(r"(\d{1,3})(?=(\d{3})+(?!\d))"), (m) => "${m[1]},")}',
                     style: GoogleFonts.outfit(
                         fontSize: 12, color: ext.textSecondary)),
               ],
@@ -320,7 +313,7 @@ class _PayslipCard extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              const StatusBadge(label: 'Paid', type: StatusType.success),
+              StatusBadge(label: record.status.toUpperCase(), type: record.status == 'processed' ? StatusType.success : StatusType.warning),
               const SizedBox(height: 4),
               Row(
                 children: [
@@ -349,6 +342,19 @@ class PayslipDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ext = Theme.of(context).extension<AppThemeExtension>()!;
+    final payslip = ModalRoute.of(context)?.settings.arguments as PayrollRecord?;
+
+    if (payslip == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Payslip Detail')),
+        body: const Center(child: Text('No payslip data found.')),
+      );
+    }
+
+    String formatCurrency(double amount) {
+      return '₹${NumberFormat('#,##,###.##').format(amount)}';
+    }
+
     return Scaffold(
       backgroundColor: ext.background,
       appBar: AppBar(
@@ -388,7 +394,7 @@ class PayslipDetailScreen extends StatelessWidget {
                                   color: Colors.white,
                                   fontSize: 16,
                                   fontWeight: FontWeight.w700)),
-                          Text('Payslip Details',
+                          Text('Payslip Details: ${DateFormat('MMMM yyyy').format(DateTime(payslip.year, payslip.month))}',
                               style: GoogleFonts.outfit(
                                   color: Colors.white70, fontSize: 12)),
                         ],
@@ -408,12 +414,12 @@ class PayslipDetailScreen extends StatelessWidget {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Employee Name',
+                          Text('Employee ID: ${payslip.employeeId}',
                               style: GoogleFonts.outfit(
                                   color: Colors.white,
                                   fontSize: 15,
                                   fontWeight: FontWeight.w600)),
-                          Text('EMP ID',
+                          Text('Status: ${payslip.status.toUpperCase()}',
                               style: GoogleFonts.outfit(
                                   color: Colors.white70, fontSize: 12)),
                         ],
@@ -431,10 +437,10 @@ class PayslipDetailScreen extends StatelessWidget {
               ext: ext,
               child: Column(
                 children: [
-                  _salaryRow('Basic Salary', '₹--', false, ext),
-                  _salaryRow('HRA', '₹--', false, ext),
+                  _salaryRow('Basic Salary', formatCurrency(payslip.basicSalary), false, ext),
+                  _salaryRow('HRA', formatCurrency(payslip.hra), false, ext),
                   Divider(color: ext.border),
-                  _salaryRow('Gross Earnings', '₹--', true, ext),
+                  _salaryRow('Gross Earnings', formatCurrency(payslip.grossEarnings), true, ext),
                 ],
               ),
             ),
@@ -446,10 +452,10 @@ class PayslipDetailScreen extends StatelessWidget {
               ext: ext,
               child: Column(
                 children: [
-                  _salaryRow('PF', '₹--', false, ext),
-                  _salaryRow('TDS', '₹--', false, ext),
+                  _salaryRow('PF', formatCurrency(payslip.pfDeduction), false, ext),
+                  _salaryRow('TDS', formatCurrency(payslip.tdsDeduction), false, ext),
                   Divider(color: ext.border),
-                  _salaryRow('Total Deductions', '₹--', true, ext, isRed: true),
+                  _salaryRow('Total Deductions', formatCurrency(payslip.totalDeductions), true, ext, isRed: true),
                 ],
               ),
             ),
@@ -476,7 +482,7 @@ class PayslipDetailScreen extends StatelessWidget {
                               fontWeight: FontWeight.w600,
                               color: ext.success)),
                       const SizedBox(height: 4),
-                      Text('₹--',
+                      Text(formatCurrency(payslip.netSalary),
                           style: GoogleFonts.outfit(
                               fontSize: 28,
                               fontWeight: FontWeight.w800,
@@ -552,36 +558,42 @@ class _SalaryDetailsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ext = Theme.of(context).extension<AppThemeExtension>()!;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // CTC banner
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: ext.primaryGradient,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Annual CTC',
-                    style: GoogleFonts.outfit(
-                        color: Colors.white70, fontSize: 13)),
-                const SizedBox(height: 4),
-                Text('₹--',
-                    style: GoogleFonts.outfit(
-                        color: Colors.white,
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800)),
-              ],
-            ),
+    
+    return Consumer<PayrollProvider>(
+      builder: (context, provider, _) {
+        final current = provider.currentRecord;
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // CTC banner
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  gradient: ext.primaryGradient,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Annual CTC (Approx)',
+                        style: GoogleFonts.outfit(
+                            color: Colors.white70, fontSize: 13)),
+                    const SizedBox(height: 4),
+                    Text(current != null ? '₹${NumberFormat('#,##,###').format(current.basicSalary * 12)}' : 'N/A',
+                        style: GoogleFonts.outfit(
+                            color: Colors.white,
+                            fontSize: 28,
+                            fontWeight: FontWeight.w800)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 80),
+            ],
           ),
-          const SizedBox(height: 80),
-        ],
-      ),
+        );
+      }
     );
   }
 }

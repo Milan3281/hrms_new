@@ -23,7 +23,7 @@ class _HRDashboardScreenState extends State<HRDashboardScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Provider.of<EmployeeProvider>(context, listen: false).fetchEmployees();
-      Provider.of<LeaveProvider>(context, listen: false).fetchData(null);
+      Provider.of<LeaveProvider>(context, listen: false).fetchApprovals();
     });
   }
 
@@ -33,7 +33,7 @@ class _HRDashboardScreenState extends State<HRDashboardScreen> {
     final auth = Provider.of<AuthProvider>(context);
     final emp = Provider.of<EmployeeProvider>(context);
     final leaveProvider = Provider.of<LeaveProvider>(context);
-    final pendingLeaves = leaveProvider.requests.where((r) => r.status == 'PENDING').length;
+    final pendingLeaves = leaveProvider.approvalRequests.where((r) => r.status == 'PENDING').length;
 
     return Scaffold(
       drawer: _HRDrawer(),
@@ -171,7 +171,7 @@ class _HRDashboardScreenState extends State<HRDashboardScreen> {
   ]);
 
   Widget _pendingRequests(BuildContext ctx, LeaveProvider leaveProvider, AppThemeExtension ext) {
-    final pendingReqs = leaveProvider.requests.where((r) => r.status == 'PENDING').take(3).toList();
+    final pendingReqs = leaveProvider.approvalRequests.where((r) => r.status == 'PENDING').take(3).toList();
     
     if (pendingReqs.isEmpty) {
       return _emptyState('No pending leave requests.', ext);
@@ -250,7 +250,17 @@ class _HRDrawer extends StatelessWidget {
       backgroundColor: ext.surface,
       child: Column(children: [
         DrawerHeader(decoration: BoxDecoration(gradient: ext.primaryGradient), child: const Center(child: Icon(Icons.corporate_fare_rounded, color: Colors.white, size: 48))),
-        ListTile(leading: Icon(Icons.logout_rounded, color: ext.error), title: Text('Sign Out', style: GoogleFonts.outfit(color: ext.textPrimary)), onTap: () => Navigator.pushReplacementNamed(context, AppRoutes.login)),
+        ListTile(
+          leading: Icon(Icons.logout_rounded, color: ext.error),
+          title: Text('Sign Out', style: GoogleFonts.outfit(color: ext.textPrimary)),
+          onTap: () async {
+            final auth = Provider.of<AuthProvider>(context, listen: false);
+            await auth.logout();
+            if (context.mounted) {
+              Navigator.pushReplacementNamed(context, AppRoutes.login);
+            }
+          },
+        ),
       ]),
     );
   }

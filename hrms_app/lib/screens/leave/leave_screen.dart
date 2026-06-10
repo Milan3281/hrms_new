@@ -93,7 +93,7 @@ class _BalanceTabState extends State<_BalanceTab> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final auth = Provider.of<AuthProvider>(context, listen: false);
       if (auth.user != null) {
-        Provider.of<LeaveProvider>(context, listen: false).fetchData(auth.user!.userId);
+        Provider.of<LeaveProvider>(context, listen: false).fetchMyData(auth.user!.employeeId);
       }
     });
   }
@@ -334,7 +334,7 @@ class _RequestsTab extends StatelessWidget {
           return const Center(child: CircularProgressIndicator());
         }
 
-        final requests = provider.requests;
+        final requests = provider.myRequests;
 
         if (requests.isEmpty) {
           return const Center(child: Text('No leave requests found'));
@@ -413,40 +413,6 @@ class _LeaveReqCard extends StatelessWidget {
           Text('Reason: ${req.reason ?? 'N/A'}',
               style: GoogleFonts.outfit(
                   fontSize: 12, color: ext.textSecondary)),
-          if (req.status.toLowerCase() == 'pending') ...[
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () {},
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: ext.error,
-                      side: BorderSide(color: ext.error),
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8)),
-                    ),
-                    child: const Text('Cancel'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () {},
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: ext.primary,
-                      side: BorderSide(color: ext.primary),
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8)),
-                    ),
-                    child: const Text('Edit'),
-                  ),
-                ),
-              ],
-            ),
-          ],
         ],
       ),
     );
@@ -465,7 +431,7 @@ class _ApprovalsTabState extends State<_ApprovalsTab> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      Provider.of<LeaveProvider>(context, listen: false).fetchData(null); // Fetch all for approvals
+      Provider.of<LeaveProvider>(context, listen: false).fetchApprovals();
     });
   }
 
@@ -476,7 +442,7 @@ class _ApprovalsTabState extends State<_ApprovalsTab> {
       builder: (context, provider, _) {
         if (provider.isLoading) return const Center(child: CircularProgressIndicator());
         
-        final pending = provider.requests.where((r) => r.status.toLowerCase() == 'pending').toList();
+        final pending = provider.approvalRequests.where((r) => r.status.toLowerCase() == 'pending').toList();
 
         return ListView(
           padding: const EdgeInsets.all(16),
@@ -557,8 +523,9 @@ class _PendingApprovalCard extends StatelessWidget {
               Expanded(
                 child: ElevatedButton.icon(
                   onPressed: () async {
-                    final success = await ApiService().approveLeave(request.id, 'Approved by Management');
-                    if (success) Provider.of<LeaveProvider>(context, listen: false).fetchData(null);
+                    final leaveProv = Provider.of<LeaveProvider>(context, listen: false);
+                    final success = await leaveProv.approveLeave(request.id, 'Approved by Management');
+                    if (success) leaveProv.fetchApprovals();
                   },
                   icon: const Icon(Icons.check_rounded, size: 16),
                   label: const Text('Approve'),
@@ -574,7 +541,37 @@ class _PendingApprovalCard extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () {},
+                  onPressed: () async {
+                    final reasonCtrl = TextEditingController();
+                    final confirm = await showDialog<bool>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        backgroundColor: ext.surface,
+                        title: Text('Reject Leave', style: TextStyle(color: ext.textPrimary)),
+                        content: TextField(
+                          controller: reasonCtrl,
+                          decoration: InputDecoration(
+                            labelText: 'Reason for rejection',
+                            labelStyle: TextStyle(color: ext.textSecondary),
+                          ),
+                          style: TextStyle(color: ext.textPrimary),
+                        ),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(backgroundColor: ext.error, foregroundColor: Colors.white),
+                            onPressed: () => Navigator.pop(ctx, true), 
+                            child: const Text('Reject')
+                          ),
+                        ],
+                      )
+                    );
+                    if (confirm == true && context.mounted) {
+                      final leaveProv = Provider.of<LeaveProvider>(context, listen: false);
+                      final success = await leaveProv.rejectLeave(request.id, reasonCtrl.text);
+                      if (success) leaveProv.fetchApprovals();
+                    }
+                  },
                   icon: const Icon(Icons.close_rounded, size: 16),
                   label: const Text('Reject'),
                   style: OutlinedButton.styleFrom(

@@ -14,20 +14,18 @@ class ApplyLeaveScreen extends StatefulWidget {
 }
 
 class _ApplyLeaveScreenState extends State<ApplyLeaveScreen> {
-  String? _selectedType = 'Casual Leave';
+  String? _selectedType;
   DateTime? _fromDate;
   DateTime? _toDate;
-  bool _isHalfDay = false;
   final _reasonController = TextEditingController();
 
-  final leaveTypes = [
-    'Casual Leave',
-    'Earned Leave',
-    'Sick Leave',
-    'Comp Off',
-    'Work From Home',
-    'LOP',
-  ];
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Provider.of<LeaveProvider>(context, listen: false).fetchLeaveTypes();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -61,20 +59,42 @@ class _ApplyLeaveScreenState extends State<ApplyLeaveScreen> {
 
             _formLabel('Leave Type *', ext),
             const SizedBox(height: 8),
-            DropdownButtonFormField<String>(
-              value: _selectedType,
-              items: leaveTypes
-                  .map((t) => DropdownMenuItem(value: t, child: Text(t)))
-                  .toList(),
-              onChanged: (v) => setState(() => _selectedType = v),
-              dropdownColor: ext.surface,
-              decoration: InputDecoration(
-                prefixIcon: Icon(Icons.event_note_outlined, color: ext.primary),
-                filled: true,
-                fillColor: ext.surface,
-              ),
-              style: GoogleFonts.outfit(
-                  fontSize: 14, color: ext.textPrimary),
+            Consumer<LeaveProvider>(
+              builder: (ctx, leaveProv, _) {
+                final types = leaveProv.leaveTypes;
+                if (types.isEmpty) {
+                  return const LinearProgressIndicator();
+                }
+                
+                // Ensure selected type is in the list
+                final selectedTypeName = types.any((t) => t['name'] == _selectedType) 
+                    ? _selectedType 
+                    : (types.isNotEmpty ? types.first['name'] as String? : null);
+                    
+                // Use a local variable to update dropdown without extra setState if it just loaded
+                if (_selectedType == null && selectedTypeName != null) {
+                  _selectedType = selectedTypeName;
+                }
+
+                return DropdownButtonFormField<String>(
+                  value: selectedTypeName,
+                  items: types
+                      .map((t) => DropdownMenuItem<String>(
+                            value: t['name'] as String,
+                            child: Text(t['name'] as String),
+                          ))
+                      .toList(),
+                  onChanged: (v) => setState(() => _selectedType = v),
+                  dropdownColor: ext.surface,
+                  decoration: InputDecoration(
+                    prefixIcon: Icon(Icons.event_note_outlined, color: ext.primary),
+                    filled: true,
+                    fillColor: ext.surface,
+                  ),
+                  style: GoogleFonts.outfit(
+                      fontSize: 14, color: ext.textPrimary),
+                );
+              }
             ),
             const SizedBox(height: 16),
 
@@ -154,36 +174,7 @@ class _ApplyLeaveScreenState extends State<ApplyLeaveScreen> {
 
             const SizedBox(height: 16),
 
-            // Half day option
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: ext.surface,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: ext.border),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.wb_twilight_outlined,
-                          size: 18, color: ext.warning),
-                      const SizedBox(width: 8),
-                      Text('Apply for Half Day',
-                          style: GoogleFonts.outfit(
-                              fontSize: 14, color: ext.textPrimary)),
-                    ],
-                  ),
-                  Switch.adaptive(
-                    value: _isHalfDay,
-                    onChanged: (v) => setState(() => _isHalfDay = v),
-                    activeColor: ext.primary,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
+
 
             _formLabel('Reason *', ext),
             const SizedBox(height: 8),
@@ -266,11 +257,20 @@ class _ApplyLeaveScreenState extends State<ApplyLeaveScreen> {
                   return;
                 }
                 
+                if (_selectedType == null) {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please select a leave type')));
+                  return;
+                }
+                
                 final authProv = Provider.of<AuthProvider>(context, listen: false);
                 final leaveProv = Provider.of<LeaveProvider>(context, listen: false);
                 
-                // Assuming 'Casual Leave' -> 1, 'Earned Leave' -> 2, etc. If types are fetched, map names to IDs.
-                int typeId = 1; 
+                // Find ID from name
+                final typeData = leaveProv.leaveTypes.firstWhere(
+                  (t) => t['name'] == _selectedType, 
+                  orElse: () => {'id': 1}
+                );
+                final typeId = typeData['id'] as int;
                 
                 final payload = {
                   'employeeId': authProv.user?.employeeId ?? 0,

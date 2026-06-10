@@ -6,14 +6,14 @@ class PayrollProvider extends ChangeNotifier {
   final ApiService _apiService = ApiService();
 
   List<PayrollRecord> _history = [];
-  List<Map<String, dynamic>> _payslipHistory = [];
+  List<PayrollRecord> _payslipHistory = [];
   PayrollRecord? _currentRecord;
   Map<String, dynamic>? _payrollSummary;
   bool _isLoading = false;
   String? _errorMessage;
 
   List<PayrollRecord> get history => _history;
-  List<Map<String, dynamic>> get payslipHistory => _payslipHistory;
+  List<PayrollRecord> get payslipHistory => _payslipHistory;
   PayrollRecord? get currentRecord => _currentRecord;
   Map<String, dynamic>? get payrollSummary => _payrollSummary;
   bool get isLoading => _isLoading;
@@ -52,7 +52,7 @@ class PayrollProvider extends ChangeNotifier {
       try {
         final payslip = await _apiService.getPayslip(employeeId, month, year);
         if (payslip != null) {
-          _payslipHistory.add(payslip);
+          _payslipHistory.add(PayrollRecord.fromJson(payslip));
         }
       } catch (e) {
         // Just skip if error (e.g. 404 for month)

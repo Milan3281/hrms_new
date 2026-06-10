@@ -5,31 +5,47 @@ import '../services/api_service.dart';
 class LeaveProvider extends ChangeNotifier {
   final ApiService _apiService = ApiService();
 
-  List<LeaveRequest> _requests = [];
+  List<LeaveRequest> _myRequests = [];
+  List<LeaveRequest> _approvalRequests = [];
   List<LeaveBalance> _balances = [];
   List<dynamic> _leaveTypes = [];
   bool _isLoading = false;
   String? _errorMessage;
 
-  List<LeaveRequest> get requests => _requests;
+  List<LeaveRequest> get myRequests => _myRequests;
+  List<LeaveRequest> get approvalRequests => _approvalRequests;
   List<LeaveBalance> get balances => _balances;
   List<dynamic> get leaveTypes => _leaveTypes;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
-  Future<void> fetchData(int? employeeId) async {
+  Future<void> fetchMyData(int employeeId) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
-      _requests = await _apiService.getLeaveRequests(employeeId);
-      if (employeeId != null) {
-        _balances = await _apiService.getLeaveBalances(employeeId);
-      }
+      _myRequests = await _apiService.getLeaveRequests(employeeId);
+      _balances = await _apiService.getLeaveBalances(employeeId);
     } catch (e) {
       _errorMessage = 'Failed to fetch leave data';
       debugPrint('Error fetching leave data: $e');
+    }
+
+    _isLoading = false;
+    notifyListeners();
+  }
+
+  Future<void> fetchApprovals() async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      _approvalRequests = await _apiService.getLeaveRequests(null);
+    } catch (e) {
+      _errorMessage = 'Failed to fetch approvals';
+      debugPrint('Error fetching approvals: $e');
     }
 
     _isLoading = false;
